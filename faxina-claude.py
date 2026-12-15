@@ -83,6 +83,8 @@ def memoria():
     if sobras:
         pendencia(f"sobras na pasta (não são memória): {sobras}")
     nomes = {f[:-3] for f in arquivos}
+    # [[x]] que é nota do vault é link válido (memória pode apontar para o Sinapse)
+    notas_vault = {os.path.splitext(n)[0] for _, _, fs in os.walk(VAULT) for n in fs if n.endswith(".md")} if os.path.isdir(VAULT) else set()
     ruins, mortos, caminhos, grandes, velhas = [], set(), {}, [], []
     agora = time.time()
     for f in arquivos:
@@ -99,9 +101,12 @@ def memoria():
                 ruins.append(f"{f} (sem description)")
             if not re.search(r"^\s*type:\s*(user|feedback|project|reference)\b", fm.group(1), re.M):
                 ruins.append(f"{f} (type ausente ou desconhecido)")
-        mortos |= {(f, l.strip()) for l in re.findall(r"\[\[([^\]|#]+)", tx) if l.strip() not in nomes and l.strip() not in EXEMPLOS}
-        for c in re.findall(r"`((?:~[\\/]|[Cc]:\\Users\\olive\\)[^`\n]+)`", tx):
-            c = c.strip().rstrip(".,;:")
+        mortos |= {(f, l.strip()) for l in re.findall(r"\[\[([^\]|#]+)", tx) if l.strip() not in nomes | notas_vault and l.strip() not in EXEMPLOS}
+        for m in re.finditer(r"`((?:~[\\/]|[Cc]:\\Users\\olive\\)[^`\n]+)`", tx):
+            # caminho já anotado como morto ("não existe mais", "nos servidores") não é pendência
+            if re.search(r"não existem? mais|nos servidores|ainda não cri", tx[m.end():m.end() + 200]):
+                continue
+            c = m.group(1).strip().rstrip(".,;:")
             if any(x in c for x in "<>*|…$%{") or "..." in c or " " in c.strip("\\/"):
                 continue
             real = os.path.expanduser(c.replace("/", "\\")) if c.startswith("~") else c
