@@ -1,6 +1,6 @@
 # Tarefas agendadas do XPS (inventário)
 
-Levantado em 01/11/2026 com `Get-ScheduledTask` e `Get-ScheduledTaskInfo` (só leitura; nada foi mudado).
+Levantado em 01/11/2026 e conferido de novo em 15/12/2026 com `Get-ScheduledTask` e `Get-ScheduledTaskInfo`.
 Atualize esta página sempre que criar, mudar ou apagar uma tarefa.
 
 Para conferir de novo:
@@ -18,7 +18,7 @@ Todas rodam escondidas (sem piscar janela) por um `rodar-escondido.vbs`, sem adm
 
 | Tarefa | O que faz | Quando roda | Dono (projeto) | Último resultado (01/11) | Desligar se... |
 |---|---|---|---|---|---|
-| `Hermes-Ciclo` | Lê o 99Freelas logado, avalia, precifica e prepara propostas. Nunca envia. | A cada 30 min, 08:00 a 22:00 (29 por dia), até 3 min de atraso | `~/Projetos/hermes` (`agendar/instalar-tarefas.ps1`) | 0x0 | o critério de corte bater (30/11/2026, 20 envios curtos sem fechamento) ou a conta do 99Freelas receber aviso. Pausa normal: botão Pausar no painel (cria `dados/PARAR`) |
+| `Hermes-Ciclo` | Lê o 99Freelas logado, avalia, precifica e prepara propostas. Nunca envia. | A cada 3 h, 08:00 a 20:00, até 10 min de atraso (medido em 15/12) | `~/Projetos/hermes` (`agendar/instalar-tarefas.ps1`) | 0x0 | o critério de corte bater (30/11/2026, 20 envios curtos sem fechamento) ou a conta do 99Freelas receber aviso. Pausa normal: botão Pausar no painel (cria `dados/PARAR`) |
 | `Hermes-Vigia` | Confere respostas, aceites e o saldo de conexões, e avisa. | A cada 2 h, o dia todo | `~/Projetos/hermes` | 0x0 | o Hermes for desligado. Pausa: painel › Mais (cria `dados/PARAR-VIGIA`) |
 | `Cosmos-Dados` | Commits, notas do Sinapse e propostas do Hermes do dia viram estrelas no papel de parede. | A cada 10 min | `~/Projetos/cosmos` (`agendar/`) | 0x0 | o papel de parede Cosmos sair do Lively, ou para economizar bateria fora da tomada |
 | `Cosmos-Spotify` | Atualiza as capas do papel de parede pelo Spotify (mais ouvidos e recentes). Só leitura. | A cada 3 h | `~/Projetos/cosmos` | 0x0 | o Cosmos sair do ar ou o token do Spotify for revogado |
@@ -28,19 +28,14 @@ Todas rodam escondidas (sem piscar janela) por um `rodar-escondido.vbs`, sem adm
 | `MicPin100` | Mantém o volume do microfone em 100% (impede o controle automático de Teams, Meet e Opera de baixar). | No logon | `%LOCALAPPDATA%\mic-pin` (memória "Mic sem processamento") | 0x0 | trocar de microfone ou o Windows ganhar um jeito nativo de travar o volume |
 | `Cloudflare-Gasto-Diario` | Mede o gasto da conta Cloudflare contra as franquias dos 5 dólares e **só avisa quando há algo a olhar**: excedente projetado, ou alguma franquia passando de 50% até o fim do mês. Nos outros dias só escreve em `saida/cloudflare-gasto.log`. | Todo dia 09:10 (com até 5 min de atraso) | `~/Projetos/manutencao-xps` (`cloudflare-gasto.mjs` + `.ps1`) | 0x0 (26/11, criada) | a conta sair do Workers Paid, ou o gasto deixar de importar |
 | `Instituto-Otimizar-D1` | Lembrete semanal de que a redação do Instituto está parada até o índice em `item(fonte_id)`. | Segunda 09:30 | `~/Projetos/instituto-automacao/docs/OTIMIZAR-D1.md` | 0x0 (26/11, criada) | **apagar quando o índice estiver aplicado e a redação religada** |
-| `NoSQL-Desafio-GeoLog` | Lembrete de 13/09/2026: Desafio GeoLog e atividades de NoSQL. | Uma vez, 13/09/2026 09:00 (já passou) | `~/Projetos/faculdade/nosql-persistencia` | 0x0 | já pode apagar: a disciplina foi entregue em 30/09 |
+| `Hermes-Vagas` | Radar de vagas remotas (Remote OK, Remotive, We Work Remotely) para a nota `hermes-vagas` do Sinapse. Nunca se candidata. | Todo dia 08:30 | `~/Projetos/hermes` | 0x0 (15/12) | o radar deixar de ser lido |
+| `Hermes-LinkedIn` | Rascunho do post da semana no LinkedIn a partir das notas de projeto. Nunca publica sozinho. | Segunda 09:00 | `~/Projetos/hermes` | 0x0 (14/12) | os posts pararem |
+| `Claude-Sincronizar-Contas` | Iguala as duas contas do Claude Code e os dois VS Code (`sincronizar-contas-claude.ps1 -Aplicar -Quieto`; o mais novo vence, com cópia de segurança). | No logon | `~/Projetos/manutencao-xps` | 0x0 (15/12) | deixar de usar a conta 2 |
+| `Metis-Sincronizar` | Métis (financeiro do Sinapse): lê o banco pelo Open Finance (Meu Pluggy, só leitura), grava no razão do vault e faz commit só do razão. | Todo dia 17:00 | `~/Projetos/sinapse-app` (`scripts/financas/`) | 0x0 (14/12) | trocar de agregador ou de banco |
+| `Sinapse-Lembrete-agua` | Lembrete de beber água. | Seg a sex, de hora em hora das 10:00 às 16:00 | `~/Projetos/sinapse-app` (`scripts/lembretes/`) | 0x0 (15/12) | o lembrete incomodar |
+| `Thoth-Vigia-UNIPE` ⏸️ **desligada** (última execução 08/12) | Vigia da plataforma da UNIPE para a fila do Thoth (`fila/vigia-oculto.vbs`). | A cada 2 h a partir das 20:00 | `~/Projetos/thoth` | 0x0 (08/12) | (já desligada; religar com `Enable-ScheduledTask -TaskName 'Thoth-Vigia-UNIPE'`) |
 
-### Ajuste pendente: Hermes-Ciclo
-
-A revisão de 01/11/2026 deixou no branch `revisao-2026-11` do Hermes a agenda nova: a cada 2 h, 08:00 a
-20:00 (7 ciclos por dia em vez de 29), com até 10 min de atraso. O Agendador só muda quando o Pedro mandar.
-Depois do merge no `main` do Hermes:
-
-```powershell
-pwsh -NoProfile -File C:\Users\olive\Projetos\hermes\agendar\instalar-tarefas.ps1
-```
-
-O script lê o `config.json`, recria `Hermes-Ciclo` e `Hermes-Vigia` com `-Force` e mostra a próxima execução.
+`NoSQL-Desafio-GeoLog` foi apagada em 15/12/2026 (o script dela já não existia).
 
 ## De terceiros (instaladas por programas)
 
@@ -48,15 +43,16 @@ Ficam aqui só para saber o que é. Não são do Pedro.
 
 | Tarefa | De quem | Quando | Observação |
 |---|---|---|---|
-| `Dell SupportAssistAgent AutoUpdate` | Dell | Sábado, 17:49 | último resultado 0x80070002 (arquivo não encontrado): o instalador sumiu. Pode desligar se o SupportAssist foi removido |
+| `Dell SupportAssistAgent AutoUpdate` | Dell | Sábado, 17:49 | último resultado 0x80070002 (arquivo não encontrado): o SupportAssist não está mais instalado. Apagar pede admin: `Unregister-ScheduledTask -TaskName 'Dell SupportAssistAgent AutoUpdate' -Confirm:$false` num PowerShell de administrador |
 | `NVIDIA App SelfUpdate_{...}` | NVIDIA | Por evento | nunca rodou (0x41303) |
-| `OneDrive Per-Machine Standalone Update Task` | Microsoft | Diário | último resultado 0x8004EE04 |
+| `OneDrive Per-Machine Standalone Update Task` | Microsoft | Diário | nunca rodou (0x41303) em 15/12 |
 | `OneDrive Reporting Task-<SID>` | Microsoft | Diário | |
 | `OneDrive Startup Task-<SID>` | Microsoft | No logon | |
 | `Opera GX scheduled Autoupdate ...` | Opera | Diário 09:02 e no logon | |
 | `Opera GX scheduled assistant Autoupdate ...` | Opera | Diário 09:02 e no logon | |
 | `\PowerToys\Autorun for olive` | Microsoft PowerToys | No logon | |
 | `\SoftLanding\<SID>\SoftLandingCreativeManagementTask` | Windows (dicas e conteúdo) | Diário | |
+| `PlatformExperiencesHelper_*` (3) | Microsoft Edge | No desbloqueio e outros eventos | |
 
 ## Duas cópias do `rodar-escondido.vbs`
 
