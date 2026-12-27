@@ -24,8 +24,11 @@ $Leves = [ordered]@{
   'PhoneExperienceHost' = $false; 'WidgetService' = $false; 'Widgets' = $false; 'Copilot' = $false; 'ms-teams' = $false
   'Teams' = $false; 'olk' = $false; 'Killer' = $false; 'uTorrent' = $false; 'utweb' = $false
   'qemu-system-x86_64' = $false; 'emulator' = $false; 'adb' = $false
+  'browser_assistant' = $false   # assistente do Opera GX, sobe com o Windows
 }
-$Pesados = [ordered]@{ 'opera' = $false; 'chrome' = $false; 'msedge' = $false; 'Code' = $false }
+# -Tudo fecha também estes. 'claude' é o app do Claude (desktop); o Claude Code dentro do VS Code é poupado pela
+# proteção dos ancestrais (o script nunca fecha o app em que ele mesmo está rodando).
+$Pesados = [ordered]@{ 'opera' = $false; 'chrome' = $false; 'msedge' = $false; 'Code' = $false; 'claude' = $false }
 $Servicos = 'WSearch', 'SysMain', 'DiagTrack', 'DellTechHub', 'DellClientManagementService', 'ClickToRunSvc'
 $ModoMaximo = 'ded574b5-45a0-4f42-8737-46345c09c238'   # "Melhor desempenho" do Windows
 $ChavesJogo = @(
@@ -33,9 +36,34 @@ $ChavesJogo = @(
   @{ c = 'HKCU:\Software\Microsoft\GameBar'; n = 'AllowAutoGameMode'; v = 1 }
   @{ c = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'; n = 'AppCaptureEnabled'; v = 0 }   # gravação em segundo plano
   @{ c = 'HKCU:\System\GameConfigStore'; n = 'GameDVR_Enabled'; v = 0 }
+  @{ c = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'; n = 'ToastEnabled'; v = 0 }   # notificações caladas
 )
+# executáveis de jogo: o -Ligar garante que usem a placa NVIDIA (GpuPreference=2). Ajuste permanente e inofensivo:
+# não volta no -Desligar. Caminho que não existe é ignorado; jogo novo entra aqui.
+$Jogos = @(
+  'C:\Riot Games\League of Legends\Game\League of Legends.exe'
+  'C:\Riot Games\VALORANT\live\ShooterGame\Binaries\Win64\VALORANT-Win64-Shipping.exe'
+  'C:\Riot Games\Teamfight Tactics\Live\TFTClient.exe'
+  'C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe'
+  'C:\Program Files (x86)\Steam\steamapps\common\ProjectZomboid\ProjectZomboid64.exe'
+  'C:\Program Files (x86)\Steam\steamapps\common\ABInfinite\ABInfinite\Binaries\Win64\UAGame.exe'
+)
+$ChaveGpu = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 
 function MB($b) { '{0:N0} MB' -f ($b / 1MB) }
+function UltimoBoot { (Get-CimInstance Win32_OperatingSystem).LastBootUpTime }
+# estado gravado antes do último reinício: os apps já voltaram sozinhos, então não vale mais como "ligado"
+function EstadoVelho { if (-not (Test-Path $ArqEstado)) { return $null }; $e = Get-Content $ArqEstado -Raw | ConvertFrom-Json; if ([datetime]$e.ligado -lt (UltimoBoot)) { $e } else { $null } }
+function GpuJogos {
+  if (-not (Test-Path $ChaveGpu)) { New-Item -Path $ChaveGpu -Force | Out-Null }
+  foreach ($j in $Jogos | Where-Object { Test-Path $_ }) {
+    $atual = (Get-ItemProperty -Path $ChaveGpu -Name $j).$j
+    if ($atual -notmatch 'GpuPreference=2') {
+      if (-not $Simular) { $novo = if ($atual) { ($atual -replace 'GpuPreference=\d;', '') + 'GpuPreference=2;' } else { 'GpuPreference=2;' }; Set-ItemProperty -Path $ChaveGpu -Name $j -Value $novo }
+      "placa NVIDIA: $([IO.Path]::GetFileNameWithoutExtension($j))"
+    }
+  }
+}
 function SouAdmin { (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) }
 function Livre { (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB }
 function NaTomada { $b = Get-CimInstance Win32_Battery; (-not $b) -or ($b.BatteryStatus -ne 1) }
@@ -143,7 +171,9 @@ if ($Orfaos -and -not $Ligar) {
 
 # ═══════════════════════ LIGAR ═══════════════════════
 if ($Ligar) {
-  if ((Test-Path $ArqEstado) -and -not $Simular) { 'O modo gamer já está ligado. Rode -Desligar antes de ligar de novo.'; exit 1 }
+  $herdado = EstadoVelho
+  if ((Test-Path $ArqEstado) -and -not $herdado -and -not $Simular) { 'O modo gamer já está ligado. Rode -Desligar antes de ligar de novo.'; exit 1 }
+  # ligado antes do último reinício: aproveito o "como era antes" guardado (energia e chaves), para o -Desligar voltar ao certo
   $mic = @(MicrofoneEmUso)
   if ($mic -and -not $Forcar) { "Microfone em uso por: $($mic -join ', '). Parece reunião em andamento; não mexi em nada. Use -Forcar se não for."; exit 1 }
   $eu = MeusAncestrais
@@ -158,11 +188,14 @@ if ($Ligar) {
   if ($fechados | Where-Object nome -eq 'Docker Desktop') { if (-not $Simular) { wsl --shutdown 2>$null }; $wsl = $true }
   if ($Orfaos) { ProcessosOrfaos | Where-Object seguro | ForEach-Object { if (-not $Simular) { Stop-Process -Id $_.id -Force -Confirm:$false }; $fechados += [pscustomobject]@{ nome = "órfão $($_.nome)"; caminho = $null; reabrir = $false; mb = $_.mb } } }
 
-  $energia = @{ mudou = $false; antes = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes').ActiveOverlayAcPowerScheme }
+  $energiaAntes = if ($herdado -and $herdado.energia.mudou) { $herdado.energia.antes } else { (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes').ActiveOverlayAcPowerScheme }
+  $energia = @{ mudou = $false; antes = $energiaAntes }
   if (NaTomada) { if (-not $Simular) { powercfg /overlaysetactive $ModoMaximo | Out-Null }; $energia.mudou = $true } else { $pulados += 'energia em desempenho (está na bateria: ligue na tomada para jogar)' }
   $chaves = @()
   foreach ($k in $ChavesJogo) {
     $atual = (Get-ItemProperty -Path $k.c -Name $k.n).($k.n)
+    $velha = if ($herdado) { $herdado.chaves | Where-Object { $_.c -eq $k.c -and $_.n -eq $k.n } | Select-Object -First 1 } else { $null }
+    if ($velha) { $atual = $velha.antes }
     $chaves += @{ c = $k.c; n = $k.n; antes = $atual }
     if (-not $Simular) { if (-not (Test-Path $k.c)) { New-Item -Path $k.c -Force | Out-Null }; Set-ItemProperty -Path $k.c -Name $k.n -Value $k.v -Type DWord }
   }
@@ -178,10 +211,12 @@ if ($Ligar) {
     Start-Sleep -Seconds 2
   }
   $(if ($Simular) { 'Faria:' } else { 'Feito:' })
+  if ($herdado) { '  (o modo estava gravado como ligado antes do último reinício; reaproveitei o "como era antes")' }
   if ($fechados) { $fechados | ForEach-Object { "  fechado: $($_.nome) ($($_.mb) MB)$(if ($_.reabrir) { ' · volta no -Desligar' })" } } else { '  nada da lista estava aberto' }
   if ($wsl) { '  WSL desligado (era do Docker)' }
   "  energia: $(if ($energia.mudou) { 'Melhor desempenho' } else { 'sem mudança' })"
-  '  Modo de Jogo ligado; gravação em segundo plano desligada'
+  '  Modo de Jogo ligado; gravação em segundo plano desligada; notificações caladas'
+  $gpu = @(GpuJogos); if ($gpu) { $gpu | ForEach-Object { "  $_ (ajuste permanente)" } } else { '  jogos: todos já usam a placa NVIDIA' }
   "  serviços: $servicosTxt"
   if ($pulados) { 'Pulado:'; $pulados | ForEach-Object { "  · $_" } }
   if (-not $Tudo) { $resta = @($Pesados.Keys | Where-Object { Get-Process -Name $_ } | ForEach-Object { "$_ ($(MB (Peso $_)))" }); if ($resta) { "Continuam abertos (fecham com -Tudo): $($resta -join ', ')" } }
@@ -191,7 +226,7 @@ if ($Ligar) {
 
 # ═══════════════════════ MEDIR (padrão): só leitura ═══════════════════════
 $os = Get-CimInstance Win32_OperatingSystem
-"== Modo gamer: $(if (Test-Path $ArqEstado) { 'LIGADO desde ' + (Get-Content $ArqEstado -Raw | ConvertFrom-Json).ligado } else { 'desligado' })"
+"== Modo gamer: $(if (EstadoVelho) { 'gravado como ligado antes do último reinício (o -Ligar reaproveita; o -Desligar devolve energia e Modo de Jogo)' } elseif (Test-Path $ArqEstado) { 'LIGADO desde ' + (Get-Content $ArqEstado -Raw | ConvertFrom-Json).ligado } else { 'desligado' })"
 '== Memória'
 '  {0:N1} GB livres de {1:N1} GB' -f ($os.FreePhysicalMemory / 1MB), ($os.TotalVisibleMemorySize / 1MB)
 Get-Process | Group-Object ProcessName | ForEach-Object { [pscustomobject]@{ n = $_.Name; b = ($_.Group | Measure-Object WorkingSet64 -Sum).Sum; q = $_.Count } } | Sort-Object b -Descending | Select-Object -First 10 | ForEach-Object { '  {0,-30} {1,9} ({2})' -f $_.n, (MB $_.b), $_.q }
@@ -212,5 +247,7 @@ $ov = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\Power
 $gm = (Get-ItemProperty 'HKCU:\Software\Microsoft\GameBar').AutoGameModeEnabled; $dvr = (Get-ItemProperty 'HKCU:\System\GameConfigStore').GameDVR_Enabled
 "  Modo de Jogo: $(if ($gm -eq 0) { 'desligado' } else { 'ligado' }) · gravação em segundo plano: $(if ($dvr -eq 0) { 'desligada' } else { 'ligada' })"
 Get-CimInstance Win32_VideoController | ForEach-Object { "  vídeo: $($_.Name)" }
+$semGpu = @($Jogos | Where-Object { (Test-Path $_) -and ((Get-ItemProperty -Path $ChaveGpu -Name $_).$_ -notmatch 'GpuPreference=2') } | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+"  jogos na placa NVIDIA: $(if ($semGpu) { 'faltam ' + ($semGpu -join ', ') + ' (o -Ligar ajusta)' } else { 'todos' })"
 $mic = @(MicrofoneEmUso); if ($mic) { "  microfone em uso por: $($mic -join ', ') (com isso o -Ligar se recusa a rodar)" }
 ''; 'Para ligar: -Ligar (leve) · -Ligar -Tudo (fecha navegador e VS Code) · -Admin junto pausa serviços · -Desligar devolve tudo.'
