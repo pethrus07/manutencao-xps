@@ -1,0 +1,43 @@
+#!/bin/sh
+# Conserto do ultimo passo do instalador (roda no terminal do instalador do Debian).
+# Faz o que o comando final do roteiro deveria ter feito e deixa a etapa final passar.
+echo "1/4 chave de acesso do XPS"
+mkdir -p /target/home/olive/.ssh
+echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJNoAjn7NJMDzym7E3uk80azoKODGN/VtVa1QkWkVR09 xps-para-segunda-maquina' > /target/home/olive/.ssh/authorized_keys
+chmod 700 /target/home/olive/.ssh
+chmod 600 /target/home/olive/.ssh/authorized_keys
+chroot /target chown -R olive:olive /home/olive/.ssh
+
+echo "2/4 sudo sem senha e tampa fechada sem suspender"
+echo 'olive ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/olive
+chmod 440 /target/etc/sudoers.d/olive
+mkdir -p /target/etc/systemd/logind.conf.d
+{
+  echo '[Login]'
+  echo 'HandleLidSwitch=ignore'
+  echo 'HandleLidSwitchExternalPower=ignore'
+  echo 'HandleLidSwitchDocked=ignore'
+} > /target/etc/systemd/logind.conf.d/tampa.conf
+
+echo "3/4 rede: copia de seguranca da configuracao para o sistema instalado"
+if [ -f /etc/network/interfaces ]; then
+  cp /etc/network/interfaces /target/etc/network/interfaces
+  chmod 600 /target/etc/network/interfaces
+fi
+[ -f /etc/hostname ] && cp /etc/hostname /target/etc/hostname
+
+echo "4/4 liberando a etapa final do instalador"
+debconf-set preseed/late_command "true"
+debconf-set passwd/user-password-crypted '!'
+
+ok=1
+[ -s /target/home/olive/.ssh/authorized_keys ] || ok=0
+[ -s /target/etc/sudoers.d/olive ] || ok=0
+chroot /target id olive >/dev/null 2>&1 || ok=0
+if [ "$ok" = 1 ]; then
+  echo ""
+  echo "PRONTO. Aperte Alt+F1 e escolha: Finalizar a instalacao"
+else
+  echo ""
+  echo "ERRO: alguma coisa nao gravou. Avise o Claude."
+fi

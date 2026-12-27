@@ -1,3 +1,8 @@
 log-*.txt
 log-*.log
 saida/
+
+# segunda maquina: saidas de varredura e registro do instalador ficam so na maquina
+segunda-maquina/**/*.saida.txt
+segunda-maquina/debian/instalador.syslog.txt
+segunda-maquina/debian/hashes.json

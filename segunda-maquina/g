@@ -1,0 +1,50 @@
+#!/bin/sh
+# Fecha a instalacao sem depender da etapa final do instalador: grava a chave, confere e reinicia.
+T=/target
+echo "1/5 chave de acesso do XPS"
+mkdir -p $T/home/olive/.ssh
+echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJNoAjn7NJMDzym7E3uk80azoKODGN/VtVa1QkWkVR09 xps-para-segunda-maquina' > $T/home/olive/.ssh/authorized_keys
+chmod 700 $T/home/olive/.ssh
+chmod 600 $T/home/olive/.ssh/authorized_keys
+chroot $T chown -R olive:olive /home/olive/.ssh
+
+echo "2/5 sudo sem senha, senha travada e tampa fechada sem suspender"
+echo 'olive ALL=(ALL) NOPASSWD:ALL' > $T/etc/sudoers.d/olive
+chmod 440 $T/etc/sudoers.d/olive
+chroot $T passwd -l olive >/dev/null 2>&1
+mkdir -p $T/etc/systemd/logind.conf.d
+{
+  echo '[Login]'
+  echo 'HandleLidSwitch=ignore'
+  echo 'HandleLidSwitchExternalPower=ignore'
+  echo 'HandleLidSwitchDocked=ignore'
+} > $T/etc/systemd/logind.conf.d/tampa.conf
+
+echo "3/5 rede"
+if [ ! -s $T/etc/network/interfaces ] || ! grep -q wpa- $T/etc/network/interfaces; then
+  [ -f /etc/network/interfaces ] && cp /etc/network/interfaces $T/etc/network/interfaces
+fi
+chmod 600 $T/etc/network/interfaces 2>/dev/null
+[ -s $T/etc/hostname ] || echo segunda > $T/etc/hostname
+chroot $T systemctl enable ssh >/dev/null 2>&1
+
+echo "4/5 conferencia"
+ok=1
+if [ -s $T/home/olive/.ssh/authorized_keys ]; then echo "  chave: ok"; else echo "  chave: FALTA"; ok=0; fi
+if [ -s $T/etc/sudoers.d/olive ]; then echo "  sudo: ok"; else echo "  sudo: FALTA"; ok=0; fi
+if chroot $T id olive >/dev/null 2>&1; then echo "  usuario olive: ok"; else echo "  usuario olive: FALTA"; ok=0; fi
+if grep -q wpa- $T/etc/network/interfaces 2>/dev/null; then echo "  wifi no sistema instalado: ok"; else echo "  wifi no sistema instalado: FALTA"; ok=0; fi
+if [ -x $T/usr/sbin/sshd ]; then echo "  servidor ssh: ok"; else echo "  servidor ssh: FALTA"; ok=0; fi
+if ls $T/boot/vmlinuz-* >/dev/null 2>&1; then echo "  nucleo: ok"; else echo "  nucleo: FALTA"; ok=0; fi
+if [ -f $T/boot/efi/EFI/debian/shimx64.efi ] || [ -f $T/boot/efi/EFI/debian/grubx64.efi ]; then echo "  carregador: ok"; else echo "  carregador: FALTA"; ok=0; fi
+
+if [ "$ok" = 1 ]; then
+  echo "5/5 TUDO CERTO. Reiniciando no Debian em 8 segundos..."
+  cp /var/log/syslog $T/var/log/instalador.log 2>/dev/null
+  sync
+  sleep 8
+  sync
+  reboot
+else
+  echo "5/5 ERRO: tem item em FALTA acima. NAO reiniciei. Avise o Claude com a linha que falta."
+fi
