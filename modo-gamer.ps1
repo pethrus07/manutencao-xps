@@ -22,7 +22,8 @@ $ArqServicos = Join-Path $PastaEstado 'servicos.json'
 $Leves = [ordered]@{
   'Lively' = $true; 'PowerToys' = $true; 'Microsoft.CmdPal.UI' = $false; 'OneDrive' = $true; 'Docker Desktop' = $true
   'PhoneExperienceHost' = $false; 'WidgetService' = $false; 'Widgets' = $false; 'Copilot' = $false; 'ms-teams' = $false
-  'Teams' = $false; 'olk' = $false; 'Killer' = $false; 'uTorrent' = $false; 'utweb' = $false
+  'Teams' = $false; 'olk' = $false; 'Killer' = $false
+  'uTorrent' = $true; 'utweb' = $true   # torrent pesa no ping; volta no -Desligar e retoma o download
   'qemu-system-x86_64' = $false; 'emulator' = $false; 'adb' = $false
   'browser_assistant' = $false   # assistente do Opera GX, sobe com o Windows
 }
@@ -47,7 +48,11 @@ $Jogos = @(
   'C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe'
   'C:\Program Files (x86)\Steam\steamapps\common\ProjectZomboid\ProjectZomboid64.exe'
   'C:\Program Files (x86)\Steam\steamapps\common\ABInfinite\ABInfinite\Binaries\Win64\UAGame.exe'
+  'C:\Program Files (x86)\Steam\steamapps\common\Escape from Tarkov\build\EscapeFromTarkov.exe'
+  'C:\Program Files (x86)\Steam\steamapps\common\Escape from Tarkov\build\EscapeFromTarkov_BE.exe'
 )
+# microfone aberto por estes não é reunião: é voz de jogo em grupo (não trava o -Ligar)
+$MicDeJogo = 'Discord', 'EscapeFromTarkov', 'EscapeFromTarkov_BE', 'steam', 'steamwebhelper'
 $ChaveGpu = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 
 function MB($b) { '{0:N0} MB' -f ($b / 1MB) }
@@ -74,7 +79,7 @@ function MicrofoneEmUso {
   Get-ChildItem $base, "$base\NonPackaged" | ForEach-Object {
     $v = Get-ItemProperty $_.PSPath
     if ($null -ne $v.LastUsedTimeStop -and $v.LastUsedTimeStop -eq 0) { ($_.PSChildName -replace '#', '\') | Split-Path -Leaf }
-  }
+  } | Where-Object { $MicDeJogo -notcontains [IO.Path]::GetFileNameWithoutExtension($_) -and $_ -notmatch '^Discord' }
 }
 # este script está rodando de dentro de qual app? (para não fechar o próprio terminal)
 function MeusAncestrais {
